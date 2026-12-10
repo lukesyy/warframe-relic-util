@@ -38,6 +38,13 @@ async function wfmFetch<T>(path: string, attempt = 0): Promise<T> {
     await sleep(RATE_LIMIT_RETRY_DELAY_MS)
     return wfmFetch<T>(path, attempt + 1)
   }
+  // warframe.market 的 Cloudflare 风控会拦截数据中心出口 IP,
+  // 返回 403 + "Just a moment..." 验证页;此为上游临时风控,非本应用故障
+  if (res.status === 403 || res.headers.get('cf-mitigated') === 'challenge') {
+    throw new Error(
+      'warframe.market 正在进行人机验证,暂时无法获取数据(上游临时风控),请稍后重试;本地 npm run dev 直连不受影响',
+    )
+  }
   if (!res.ok) {
     throw new Error(`WFM API error ${res.status}: ${path}`)
   }

@@ -66,6 +66,16 @@ npm run dev
 - **缓存复用**：物品列表在 Cloudflare 边缘缓存 6 小时、订单价格缓存 3 分钟；客户端 10 分钟内已刷新的价格直接复用（增量更新）
 
 
+## 已知限制：线上数据拉取可能被 warframe.market 风控拦截
+
+warframe.market 的 Cloudflare 会在反爬高峰期拦截**来自数据中心（含 Cloudflare Pages/Workers）出口 IP** 的 API 请求，返回 403 + "Just a moment..." 验证页。实测与 User-Agent 形态无关（裸请求同样被拦），属基础设施层封锁，无法在应用侧合规绕过（伪装浏览器为规则所禁止）。
+
+受影响时的表现与应对：
+
+- 线上「数据重载」会提示「warframe.market 正在进行人机验证」，已在 IndexedDB 中的旧数据不受影响，可稍后重试
+- 本地 `npm run dev` 走本机直连出口，不受影响
+- 长期方案：到 [warframe.market Discord](https://discord.gg/warframemarket) 联系官方，为 `warframe-relic-util` 申请白名单
+
 ## 作者
 
 [lukesyy](https://github.com/lukesyy)
