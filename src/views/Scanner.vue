@@ -3,6 +3,9 @@ import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { queryItemSuggestions, getAllItemOptions, type ItemSuggestion } from '../services/itemIndex'
 import { loadRelicsIntoDb, loadWfmItemsIntoDb } from '../services/relicLoader'
+import { seedFromSnapshot } from '../services/snapshot'
+import { db } from '../db'
+import { WfmBlockedError } from '../api/wfm'
 import { getLastRefreshTime, getPriceCount, refreshPrices } from '../services/priceRefresh'
 import { searchRelics, searchRelicsByItem, searchRelicRanking, searchItemValues } from '../services/search'
 import type { ItemCentricResult, ItemRelicEntry, ItemSearchMeta, RelicRankingResult, RelicTier, SearchResult } from '../types'
@@ -120,7 +123,12 @@ async function init() {
   initLoading.value = true
   try {
     relicCount.value = await loadRelicsIntoDb()
-    await loadWfmItemsIntoDb()
+    // 优先从 CI 生成的静态快照初始化(线上零运行时 API 调用),
+    // 快照不可用时回退到实时拉取(仅本地开发可达)
+    const seeded = await seedFromSnapshot()
+    if (!seeded && (await db.items.count()) === 0) {
+      await loadWfmItemsIntoDb()
+    }
     priceCount.value = await getPriceCount()
     lastRefresh.value = await getLastRefreshTime()
     initialized.value = true
@@ -137,13 +145,26 @@ async function handleRefresh() {
   refreshProgress.value = { current: 0, total: 0, itemName: '' }
   try {
     relicCount.value = await loadRelicsIntoDb(true)
-    await loadWfmItemsIntoDb(true)
-    await refreshPrices((p) => {
-      refreshProgress.value = p
-    })
+    // 先重新拉取快照(缓存穿透),保证有数据
+    const seeded = await seedFromSnapshot({ force: true })
+    if (!seeded && (await db.items.count()) === 0) {
+      await loadWfmItemsIntoDb(true)
+    }
+    // 再尝试实时增量刷新;线上被上游风控拦截时优雅降级,保留快照数据
+    try {
+      await refreshPrices((p) => {
+        refreshProgress.value = p
+      })
+      ElMessage.success('数据重载完成')
+    } catch (e) {
+      if (e instanceof WfmBlockedError) {
+        ElMessage.warning(`已更新快照数据;实时刷新不可用:${e.message}`)
+      } else {
+        throw e
+      }
+    }
     priceCount.value = await getPriceCount()
     lastRefresh.value = await getLastRefreshTime()
-    ElMessage.success('数据重载完成')
   } catch (e) {
     ElMessage.error(`重载失败: ${e instanceof Error ? e.message : String(e)}`)
   } finally {

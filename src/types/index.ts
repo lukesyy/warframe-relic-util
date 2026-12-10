@@ -109,6 +109,14 @@ export interface RefreshProgress {
   itemName: string
 }
 
+/** CI 生成的静态快照(public/wfm-snapshot.json) */
+export interface WfmSnapshot {
+  updatedAt: string
+  updatedAtMs: number
+  items: WfmItemRecord[]
+  prices: PriceRecord[]
+}
+
 export interface RelicsJson {
   relics: Array<{
     tier: RelicTier

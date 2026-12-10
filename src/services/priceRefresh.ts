@@ -1,4 +1,4 @@
-import { buildNameToSlugMap, fetchAllItems, fetchSellPrices } from '../api/wfm'
+import { buildNameToSlugMap, fetchAllItems, fetchSellPrices, WfmBlockedError } from '../api/wfm'
 import { db, getMeta, setMeta } from '../db'
 import { invalidateItemIndex } from './itemIndex'
 import type { PriceRecord, RefreshProgress } from '../types'
@@ -72,21 +72,21 @@ export async function refreshPrices(
         current += 1
         onProgress?.({ current, total, itemName })
 
-        let sellPrices: number[] = []
+        // 风控拦截时立即中止整个刷新(避免对上游连续发送注定失败的请求)
+        // 单项失败时跳过写入,保留本地已有数据不被空值覆盖
         try {
-          sellPrices = await fetchSellPrices(slug)
-        } catch {
-          sellPrices = []
+          const sellPrices = await fetchSellPrices(slug)
+          const record: PriceRecord = {
+            slug,
+            itemName,
+            lowestSell: sellPrices[0] ?? null,
+            sellPrices,
+            updatedAt: Date.now(),
+          }
+          await db.prices.put(record)
+        } catch (e) {
+          if (e instanceof WfmBlockedError) throw e
         }
-
-        const record: PriceRecord = {
-          slug,
-          itemName,
-          lowestSell: sellPrices[0] ?? null,
-          sellPrices,
-          updatedAt: Date.now(),
-        }
-        await db.prices.put(record)
       }),
     )
   }

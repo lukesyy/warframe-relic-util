@@ -11,6 +11,14 @@ const HEADERS = {
 // 公共限速 3 req/s;万一命中 429,退避后重试一次
 const RATE_LIMIT_RETRY_DELAY_MS = 2000
 
+/** warframe.market 人机验证拦截(数据中心出口被风控) */
+export class WfmBlockedError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'WfmBlockedError'
+  }
+}
+
 interface WfmItemsResponse {
   data: Array<{
     slug: string
@@ -41,9 +49,13 @@ async function wfmFetch<T>(path: string, attempt = 0): Promise<T> {
   // warframe.market 的 Cloudflare 风控会拦截数据中心出口 IP,
   // 返回 403 + "Just a moment..." 验证页;此为上游临时风控,非本应用故障
   if (res.status === 403 || res.headers.get('cf-mitigated') === 'challenge') {
-    throw new Error(
+    throw new WfmBlockedError(
       'warframe.market 正在进行人机验证,暂时无法获取数据(上游临时风控),请稍后重试;本地 npm run dev 直连不受影响',
     )
+  }
+  // 静态托管(GitHub Pages)没有 /api 代理,实时刷新仅本地开发支持
+  if (res.status === 404) {
+    throw new WfmBlockedError('当前环境不支持实时刷新,请更新快照数据(本地 npm run dev 支持实时刷新)')
   }
   if (!res.ok) {
     throw new Error(`WFM API error ${res.status}: ${path}`)

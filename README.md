@@ -30,7 +30,7 @@
 
 ## 在线访问
 
-[wf-ewz.pages.dev](https://wf-ewz.pages.dev)
+[lukesyy.github.io/warframe-relic-util](https://lukesyy.github.io/warframe-relic-util/)
 
 ## 启动
 
@@ -42,39 +42,45 @@ npm run dev
 
 浏览器打开 http://localhost:5173
 
+## 数据来源与更新
+
+线上为纯静态托管（GitHub Pages），价格数据来自仓库内的静态快照 `public/wfm-snapshot.json`，不依赖运行时访问 warframe.market。
+
+更新快照（二选一，均为手动）：
+
+- **GitHub 上点一下**：仓库 Actions 页 → `update-prices` → Run workflow，脚本会拉取最新价格并自动提交
+- **本机执行**：`npm run snapshot`（约 6 分钟，需能直连 warframe.market），完成后提交推送 `public/wfm-snapshot.json`
+
+本地 `npm run dev` 走 vite 代理实时访问 warframe.market，「数据重载」即实时增量刷新（限速约 2.9 req/s）。
+
 ## 使用流程
 
-1. 首次打开会自动加载遗物掉落表（光辉状态约 753 条）
-2. 点击 **数据重载** 加载物品数据并从 warframe.market 拉取市场价格（约 580 个可交易物品，需几分钟）
-3. 选择功能标签页，设置筛选条件，点击搜索
+1. 首次打开自动从静态快照加载遗物掉落表与市场价格（无需任何 API 调用）
+2. 选择功能标签页，设置筛选条件，点击搜索
+3. 需要新价格时按上文方式更新快照；本地开发可点「数据重载」实时刷新
 
 ## 技术栈
 
 - Vue 3 + TypeScript + Vite
 - Element Plus
 - Dexie.js (IndexedDB)
-- Cloudflare Pages + Pages Function (API 代理，`functions/api/wfm/`)
+- GitHub Pages 托管 + GitHub Actions（快照抓取 / 部署）
 - 遗物数据：WFCD warframe-drop-data（仅光辉状态）
-- 价格数据：WFM API v2（经 Pages Function 反向代理解决 CORS，中文数据来自 `i18n.zh-hans`）
+- 价格数据：WFM API v2 静态快照（中文数据来自 `i18n.zh-hans`，本地开发经 vite 代理实时获取）
 
 ## warframe.market API 合规
 
 遵循 [第三方客户端规则](https://docs.warframe.market/docs/rules/overview)：
 
-- **身份标识**：代理统一使用专用 User-Agent（`warframe-relic-util/1.0.0 (+repo)`），不伪装成浏览器，不转发 Cookie / Referer 等浏览器头
-- **请求限速**：公共 API 限速 3 req/s，客户端按 350ms/请求（约 2.9 req/s）全局限速；命中 429 自动退避重试
-- **缓存复用**：物品列表在 Cloudflare 边缘缓存 6 小时、订单价格缓存 3 分钟；客户端 10 分钟内已刷新的价格直接复用（增量更新）
+- **身份标识**：所有请求使用专用 User-Agent（`warframe-relic-util/1.0.0 (+repo)`），不伪装成浏览器
+- **请求限速**：公共 API 限速 3 req/s，快照脚本与本地客户端均按 350ms/请求串行（远低于上限）；命中 429 自动退避重试
+- **缓存复用**：快照模式线上零运行时请求；本地客户端 10 分钟内已刷新的价格直接复用（增量更新）
 
+## 背景说明：为什么线上用快照而不是实时请求
 
-## 已知限制：线上数据拉取可能被 warframe.market 风控拦截
+warframe.market 的 Cloudflare 会拦截**来自数据中心（含 Cloudflare Pages/Workers）出口 IP** 的 API 请求，返回 403 + "Just a moment..." 验证页，且 API 响应不带 CORS 头（浏览器无法直连）。实测该拦截与 User-Agent 形态无关（裸请求同样被拦），属基础设施层封锁，合规层面无法绕过（伪装浏览器为规则所禁止）。
 
-warframe.market 的 Cloudflare 会在反爬高峰期拦截**来自数据中心（含 Cloudflare Pages/Workers）出口 IP** 的 API 请求，返回 403 + "Just a moment..." 验证页。实测与 User-Agent 形态无关（裸请求同样被拦），属基础设施层封锁，无法在应用侧合规绕过（伪装浏览器为规则所禁止）。
-
-受影响时的表现与应对：
-
-- 线上「数据重载」会提示「warframe.market 正在进行人机验证」，已在 IndexedDB 中的旧数据不受影响，可稍后重试
-- 本地 `npm run dev` 走本机直连出口，不受影响
-- 长期方案：到 [warframe.market Discord](https://discord.gg/warframemarket) 联系官方，为 `warframe-relic-util` 申请白名单
+因此线上采用「GitHub Actions / 本机抓取 → 静态快照 → Pages 部署」的架构：数据依然来自 warframe.market 官方 API，但请求发自允许的出口，线上零运行时依赖。
 
 ## 作者
 

@@ -14,7 +14,7 @@ export async function loadRelicsIntoDb(forceReload = false): Promise<number> {
     await db.relics.clear()
   }
 
-  const res = await fetch('/relics.json')
+  const res = await fetch(`${import.meta.env.BASE_URL}relics.json`)
   const data = (await res.json()) as RelicsJson
 
   // 只加载光辉 (Radiant) 状态的遗物

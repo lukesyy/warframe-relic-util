@@ -1,0 +1,35 @@
+# 手动更新价格快照(Actions 页面 → Run workflow 点击触发)
+# 快照提交后 GitHub Pages 随 main 分支自动重新部署
+# 等价的手动方式:本机执行 npm run snapshot 后提交推送
+# (warframe.market 拦截 Cloudflare 出口,但 GitHub Actions / 本机直连均可访问)
+name: update-prices
+
+on: workflow_dispatch
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Fetch snapshot
+        run: node scripts/fetch-snapshot.mjs
+
+      - name: Commit if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/wfm-snapshot.json
+          if git diff --cached --quiet; then
+            echo "快照无变化,跳过提交"
+          else
+            git commit -m "chore: 更新价格快照 [skip ci]"
+            git push
+          fi
