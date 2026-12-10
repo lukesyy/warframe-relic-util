@@ -53,9 +53,9 @@ npm run dev
 - Vue 3 + TypeScript + Vite
 - Element Plus
 - Dexie.js (IndexedDB)
-- Cloudflare Workers + 静态资源 + Worker API 代理（`src/worker.ts`）
+- Cloudflare Pages + Pages Function (API 代理，`functions/api/wfm/`)
 - 遗物数据：WFCD warframe-drop-data（仅光辉状态）
-- 价格数据：WFM API v2（经 Worker 反向代理解决 CORS，中文数据来自 `i18n.zh-hans`）
+- 价格数据：WFM API v2（经 Pages Function 反向代理解决 CORS，中文数据来自 `i18n.zh-hans`）
 
 ## warframe.market API 合规
 
