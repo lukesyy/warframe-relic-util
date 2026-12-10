@@ -53,9 +53,18 @@ npm run dev
 - Vue 3 + TypeScript + Vite
 - Element Plus
 - Dexie.js (IndexedDB)
-- Cloudflare Pages + Pages Function (API 代理)
+- Cloudflare Workers + 静态资源 + Worker API 代理（`src/worker.ts`）
 - 遗物数据：WFCD warframe-drop-data（仅光辉状态）
-- 价格数据：WFM API v2（经 Cloudflare Workers 反向代理解决 CORS）
+- 价格数据：WFM API v2（经 Worker 反向代理解决 CORS，中文数据来自 `i18n.zh-hans`）
+
+## warframe.market API 合规
+
+遵循 [第三方客户端规则](https://docs.warframe.market/docs/rules/overview)：
+
+- **身份标识**：代理统一使用专用 User-Agent（`warframe-relic-util/1.0.0 (+repo)`），不伪装成浏览器，不转发 Cookie / Referer 等浏览器头
+- **请求限速**：公共 API 限速 3 req/s，客户端按 350ms/请求（约 2.9 req/s）全局限速；命中 429 自动退避重试
+- **缓存复用**：物品列表在 Cloudflare 边缘缓存 6 小时、订单价格缓存 3 分钟；客户端 10 分钟内已刷新的价格直接复用（增量更新）
+
 
 ## 作者
 

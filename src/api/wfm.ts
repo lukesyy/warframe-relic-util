@@ -1,10 +1,15 @@
 import type { WfmItemRecord } from '../types'
 
 const BASE = '/api/wfm/v2'
+// warframe.market v2 API:Language 头声明中文数据;
+// 物品列表的 i18n 字段自带全部语言(含 zh-hans),中文名直接从 i18n['zh-hans'] 读取
 const HEADERS = {
   Language: 'zh-hans',
   Platform: 'pc',
 }
+
+// 公共限速 3 req/s;万一命中 429,退避后重试一次
+const RATE_LIMIT_RETRY_DELAY_MS = 2000
 
 interface WfmItemsResponse {
   data: Array<{
@@ -23,8 +28,16 @@ interface WfmTopOrdersResponse {
   }
 }
 
-async function wfmFetch<T>(path: string): Promise<T> {
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+async function wfmFetch<T>(path: string, attempt = 0): Promise<T> {
   const res = await fetch(`${BASE}${path}`, { headers: HEADERS })
+  if (res.status === 429 && attempt < 1) {
+    await sleep(RATE_LIMIT_RETRY_DELAY_MS)
+    return wfmFetch<T>(path, attempt + 1)
+  }
   if (!res.ok) {
     throw new Error(`WFM API error ${res.status}: ${path}`)
   }
