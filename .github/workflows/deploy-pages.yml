@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  actions: read # deploy-pages 需列出本次运行的 artifact,受限 token 缺此权限会报 "No artifacts found"
   pages: write
   id-token: write
 
