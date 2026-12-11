@@ -1,6 +1,6 @@
 import type { WfmItemRecord } from '../types'
 
-const BASE = '/api/wfm/v2'
+const BASE = `${import.meta.env.BASE_URL}api/wfm/v2`
 // warframe.market v2 API:Language 头声明中文数据;
 // 物品列表的 i18n 字段自带全部语言(含 zh-hans),中文名直接从 i18n['zh-hans'] 读取
 const HEADERS = {

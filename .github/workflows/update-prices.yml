@@ -1,10 +1,13 @@
-# 手动更新价格快照(Actions 页面 → Run workflow 点击触发)
+# 定时(每 30 分钟)+ 手动更新价格快照
 # 快照提交后 GitHub Pages 随 main 分支自动重新部署
-# 等价的手动方式:本机执行 npm run snapshot 后提交推送
+# 手动方式:Actions 页面 → Run workflow,或本机执行 npm run snapshot 后提交推送
 # (warframe.market 拦截 Cloudflare 出口,但 GitHub Actions / 本机直连均可访问)
 name: update-prices
 
-on: workflow_dispatch
+on:
+  schedule:
+    - cron: '*/30 * * * *' # 每 30 分钟(UTC,高峰期可能有几分钟延迟)
+  workflow_dispatch:
 
 permissions:
   contents: write

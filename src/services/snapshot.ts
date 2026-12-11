@@ -47,6 +47,8 @@ export async function seedFromSnapshot(options: { force?: boolean } = {}): Promi
     if (toPut.length) {
       await db.prices.bulkPut(toPut)
       wrote = true
+      // 让界面上「上次刷新」反映快照时间,而非显示"从未刷新"
+      await setMeta('lastRefresh', snapshot.updatedAt)
     }
   }
 

@@ -5,7 +5,6 @@ import { queryItemSuggestions, getAllItemOptions, type ItemSuggestion } from '..
 import { loadRelicsIntoDb, loadWfmItemsIntoDb } from '../services/relicLoader'
 import { seedFromSnapshot } from '../services/snapshot'
 import { db } from '../db'
-import { WfmBlockedError } from '../api/wfm'
 import { getLastRefreshTime, getPriceCount, refreshPrices } from '../services/priceRefresh'
 import { searchRelics, searchRelicsByItem, searchRelicRanking, searchItemValues } from '../services/search'
 import type { ItemCentricResult, ItemRelicEntry, ItemSearchMeta, RelicRankingResult, RelicTier, SearchResult } from '../types'
@@ -150,18 +149,15 @@ async function handleRefresh() {
     if (!seeded && (await db.items.count()) === 0) {
       await loadWfmItemsIntoDb(true)
     }
-    // 再尝试实时增量刷新;线上被上游风控拦截时优雅降级,保留快照数据
-    try {
+    // 实时刷新仅本地开发支持(线上纯静态托管,无 API 代理;
+    // warframe.market 亦拦截数据中心出口,详见 README)
+    if (import.meta.env.DEV) {
       await refreshPrices((p) => {
         refreshProgress.value = p
       })
       ElMessage.success('数据重载完成')
-    } catch (e) {
-      if (e instanceof WfmBlockedError) {
-        ElMessage.warning(`已更新快照数据;实时刷新不可用:${e.message}`)
-      } else {
-        throw e
-      }
+    } else {
+      ElMessage.success('已应用最新快照数据;更新价格请到仓库 Actions 运行 update-prices,或本地 npm run snapshot')
     }
     priceCount.value = await getPriceCount()
     lastRefresh.value = await getLastRefreshTime()
