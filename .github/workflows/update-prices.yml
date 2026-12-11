@@ -1,6 +1,6 @@
-# 定时(每 30 分钟)+ 手动更新价格快照
-# 快照提交后 GitHub Pages 随 main 分支自动重新部署
-# 手动方式:Actions 页面 → Run workflow,或本机执行 npm run snapshot 后提交推送
+# 定时(每 30 分钟)+ 手动更新价格快照,并部署 GitHub Pages
+# - 快照提交信息不要带 [skip ci]:Cloudflare Pages 会据此跳过构建
+# - GitHub Pages 必须在本任务内部署:GITHUB_TOKEN 的推送不会触发其他工作流
 # (warframe.market 拦截 Cloudflare 出口,但 GitHub Actions / 本机直连均可访问)
 name: update-prices
 
@@ -11,10 +11,20 @@ on:
 
 permissions:
   contents: write
+  actions: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
 
 jobs:
   update:
     runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
 
@@ -26,13 +36,35 @@ jobs:
         run: node scripts/fetch-snapshot.mjs
 
       - name: Commit if changed
+        id: commit
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add public/wfm-snapshot.json
           if git diff --cached --quiet; then
+            echo "changed=false" >> $GITHUB_OUTPUT
             echo "快照无变化,跳过提交"
           else
-            git commit -m "chore: 更新价格快照 [skip ci]"
+            git commit -m "chore: 更新价格快照"
             git push
+            echo "changed=true" >> $GITHUB_OUTPUT
           fi
+
+      # 快照有变化时,构建并部署 GitHub Pages(本工作流自己的运行)
+      - run: npm ci
+        if: steps.commit.outputs.changed == 'true'
+
+      - run: npm run build
+        if: steps.commit.outputs.changed == 'true'
+
+      - uses: actions/configure-pages@v5
+        if: steps.commit.outputs.changed == 'true'
+
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.commit.outputs.changed == 'true'
+        with:
+          path: dist
+
+      - id: deployment
+        uses: actions/deploy-pages@v4
+        if: steps.commit.outputs.changed == 'true'
