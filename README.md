@@ -30,7 +30,8 @@
 
 ## 在线访问
 
-[lukesyy.github.io/warframe-relic-util](https://lukesyy.github.io/warframe-relic-util/)
+- 主站（Cloudflare Pages）：[wfrelic.pages.dev](https://wfrelic.pages.dev)
+- 备用（GitHub Pages）：[lukesyy.github.io/warframe-relic-util](https://lukesyy.github.io/warframe-relic-util/)
 
 ## 启动
 

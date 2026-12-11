@@ -1,10 +1,10 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 
-// GitHub Pages 项目站点部署在 /warframe-relic-util/ 子路径:
-// 生产构建启用子路径 base,本地开发保持根路径
-export default defineConfig(({ mode }) => ({
-  base: mode === 'production' ? '/warframe-relic-util/' : '/',
+// 相对路径 base:同一构建产物可同时部署在 Cloudflare Pages(根路径)
+// 与 GitHub Pages(/warframe-relic-util/ 子路径)及本地开发
+export default defineConfig(() => ({
+  base: './',
   plugins: [vue()],
   server: {
     proxy: {

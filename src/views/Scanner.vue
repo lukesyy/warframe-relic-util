@@ -117,6 +117,22 @@ async function fetchItemSuggestions(
   cb(suggestions)
 }
 
+// ── 下次自动同步时间(快照任务每 30 分钟整点/半点运行)──
+const nextSync = ref('')
+
+function updateNextSyncTime(): void {
+  const now = new Date()
+  const next = new Date(now)
+  if (now.getMinutes() < 30) {
+    next.setMinutes(30, 0, 0)
+  } else {
+    next.setHours(now.getHours() + 1, 0, 0, 0)
+  }
+  const hh = String(next.getHours()).padStart(2, '0')
+  const mm = String(next.getMinutes()).padStart(2, '0')
+  nextSync.value = `${hh}:${mm}`
+}
+
 // ── 初始化 ──
 async function init() {
   initLoading.value = true
@@ -130,6 +146,7 @@ async function init() {
     }
     priceCount.value = await getPriceCount()
     lastRefresh.value = await getLastRefreshTime()
+    updateNextSyncTime()
     initialized.value = true
     loadValueOptions()
   } catch (e) {
@@ -155,14 +172,13 @@ async function handleRefresh() {
       await refreshPrices((p) => {
         refreshProgress.value = p
       })
-      ElMessage.success('数据重载完成')
-    } else {
-      ElMessage.success('已应用最新快照数据;更新价格请到仓库 Actions 运行 update-prices,或本地 npm run snapshot')
     }
+    ElMessage.success('已同步最新数据')
     priceCount.value = await getPriceCount()
     lastRefresh.value = await getLastRefreshTime()
+    updateNextSyncTime()
   } catch (e) {
-    ElMessage.error(`重载失败: ${e instanceof Error ? e.message : String(e)}`)
+    ElMessage.error(`同步失败: ${e instanceof Error ? e.message : String(e)}`)
   } finally {
     refreshing.value = false
   }
@@ -171,7 +187,7 @@ async function handleRefresh() {
 // ── 遗物扫描搜索 ──
 async function handleScanSearch() {
   if (priceCount.value === 0) {
-    ElMessage.warning('请先点击「数据重载」获取市场数据')
+    ElMessage.warning('请先点击「同步数据」获取市场数据')
     return
   }
   if (scanMinPrice.value > scanMaxPrice.value) {
@@ -222,7 +238,7 @@ async function handleScanSearch() {
 // ── 遗物排行搜索 ──
 async function handleRankSearch() {
   if (priceCount.value === 0) {
-    ElMessage.warning('请先点击「数据重载」获取市场数据')
+    ElMessage.warning('请先点击「同步数据」获取市场数据')
     return
   }
   loading.value = true
@@ -248,7 +264,7 @@ async function handleRankSearch() {
 // ── 物品价值搜索 ──
 async function handleValueSearch() {
   if (priceCount.value === 0) {
-    ElMessage.warning('请先点击「数据重载」获取市场数据')
+    ElMessage.warning('请先点击「同步数据」获取市场数据')
     return
   }
   loading.value = true
@@ -318,7 +334,7 @@ const guideSlides = [
   {
     icon: '🔄',
     title: '数据来源',
-    desc: '价格快照来自 warframe.market,每 30 分钟自动同步;点「数据重载」应用最新快照,无需其他操作。',
+    desc: '价格快照来自 warframe.market,每 30 分钟自动同步;点「同步数据」应用最新快照,无需其他操作。',
   },
   {
     icon: '🔍',
@@ -382,16 +398,17 @@ onMounted(() => {
       </el-button>
     </header>
 
-    <!-- 状态栏 + 数据重载 -->
+    <!-- 状态栏 + 同步数据 -->
     <el-card shadow="never" class="panel">
       <div class="status-bar">
         <span v-if="initLoading" class="status-loading">遗物数据加载中…</span>
         <span v-else class="status-done">遗物数据: {{ relicCount }} 条 ✓</span>
         <span v-if="refreshing" class="status-loading">价格数据加载中… ({{ refreshProgress.current }}/{{ refreshProgress.total }})</span>
         <span v-else-if="priceCount > 0" class="status-done">价格数据: {{ priceCount }} 个物品 ✓</span>
-        <span v-else>价格数据: 未加载，请点击「数据重载」</span>
-        <span v-if="priceCount > 0">上次刷新: {{ formatTime(lastRefresh) }}</span>
-        <el-button type="success" size="small" :loading="refreshing" @click="handleRefresh">数据重载</el-button>
+        <span v-else>价格数据: 未加载，请点击「同步数据」</span>
+        <span v-if="priceCount > 0">数据时间: {{ formatTime(lastRefresh) }}</span>
+        <span v-if="priceCount > 0" class="status-next">下次更新约 {{ nextSync }}</span>
+        <el-button type="success" size="small" :loading="refreshing" @click="handleRefresh">同步数据</el-button>
       </div>
       <el-progress
         v-if="refreshing && refreshProgress.total > 0"
@@ -402,14 +419,6 @@ onMounted(() => {
       <p v-if="refreshing && refreshProgress.itemName" class="progress-hint">
         正在更新: {{ refreshProgress.itemName }}
       </p>
-      <el-alert
-        type="info"
-        show-icon
-        closable
-        title="数据说明"
-        description="价格来自 warframe.market 快照,服务端每 30 分钟自动同步一次,「上次刷新」即快照时间;点「数据重载」应用最新快照。实时刷新仅本地开发版(npm run dev)支持。"
-        style="margin-top: 10px"
-      />
     </el-card>
 
     <!-- 工具栏 -->
@@ -809,6 +818,10 @@ onMounted(() => {
 
 .status-done {
   color: var(--color-success);
+}
+
+.status-next {
+  opacity: 0.65;
 }
 
 .status-loading {
