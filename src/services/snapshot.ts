@@ -6,16 +6,30 @@ import { db, setMeta } from '../db'
 import { invalidateItemIndex } from './itemIndex'
 import type { WfmSnapshot } from '../types'
 
+// GitHub raw 直链仓库 main 分支的最新快照(raw 支持跨域,带约 5 分钟 CDN 缓存)
+const REPO_RAW_SNAPSHOT =
+  'https://raw.githubusercontent.com/lukesyy/warframe-relic-util/main/public/wfm-snapshot.json'
+
 async function fetchSnapshot(bustCache: boolean): Promise<WfmSnapshot | null> {
-  try {
-    const base = import.meta.env.BASE_URL
-    const url = bustCache ? `${base}wfm-snapshot.json?t=${Date.now()}` : `${base}wfm-snapshot.json`
-    const res = await fetch(url)
-    if (!res.ok) return null
-    return (await res.json()) as WfmSnapshot
-  } catch {
-    return null
+  // 「同步数据」优先直连仓库最新文件,绕过站点构建延迟;失败回退站点部署版本
+  // 初始化走站点文件(更快更稳)
+  const base = import.meta.env.BASE_URL
+  const urls = bustCache
+    ? [REPO_RAW_SNAPSHOT, `${base}wfm-snapshot.json?t=${Date.now()}`]
+    : [`${base}wfm-snapshot.json`]
+
+  for (const url of urls) {
+    try {
+      const res = await fetch(url)
+      if (res.ok) {
+        const data = (await res.json()) as WfmSnapshot
+        if (data?.updatedAtMs) return data
+      }
+    } catch {
+      // 尝试下一个来源
+    }
   }
+  return null
 }
 
 /**
