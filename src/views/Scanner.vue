@@ -313,7 +313,12 @@ const guideSlides = [
   {
     icon: '🥜',
     title: '欢迎使用 WF 遗物扫描器',
-    desc: '帮你快速找到值得开的遗物，方便组队开核桃！首次使用请先点击「数据重载」获取市场数据。',
+    desc: '帮你快速找到值得开的遗物，方便组队开核桃！价格数据自动从快照加载,开箱即用。',
+  },
+  {
+    icon: '🔄',
+    title: '数据来源',
+    desc: '价格快照来自 warframe.market,每 30 分钟自动同步;点「数据重载」应用最新快照,无需其他操作。',
   },
   {
     icon: '🔍',
@@ -397,6 +402,14 @@ onMounted(() => {
       <p v-if="refreshing && refreshProgress.itemName" class="progress-hint">
         正在更新: {{ refreshProgress.itemName }}
       </p>
+      <el-alert
+        type="info"
+        show-icon
+        closable
+        title="数据说明"
+        description="价格来自 warframe.market 快照,服务端每 30 分钟自动同步一次,「上次刷新」即快照时间;点「数据重载」应用最新快照。实时刷新仅本地开发版(npm run dev)支持。"
+        style="margin-top: 10px"
+      />
     </el-card>
 
     <!-- 工具栏 -->
